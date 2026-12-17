@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WarrantyDesk v2 — on-chain verdicts on GenLayer</title>
+<meta name="description" content="WarrantyDesk v2: WarrantyDesk v2 appeal flow judged by GenLayer validators from public rules and evidence pages under consensus.">
+<style>
+:root{--bg:#0b0e14;--card:#141a24;--line:#26303f;--text:#e8edf4;--muted:#9fb0c3;--accent:#7cc7ff;--good:#3ddc97;--bad:#ff6b6b;--warn:#ffd166}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+header{padding:2.2rem 1.2rem 1rem;max-width:960px;margin:auto}h1{margin:0 0 .4rem;font-size:2rem}.sub{color:var(--muted);max-width:44rem}
+main{max-width:960px;margin:auto;padding:0 1.2rem 3rem;display:grid;gap:1.2rem}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.2rem}
+h2{margin:.1rem 0 .8rem;font-size:1.15rem}.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem}
+.step{border:1px solid var(--line);border-radius:10px;padding:.8rem}.step b{color:var(--accent)}
+label{display:block;margin:.7rem 0 .25rem;color:var(--muted);font-size:.9rem}
+input,select,textarea{width:100%;padding:.6rem;border-radius:8px;border:1px solid var(--line);background:#0e131c;color:var(--text)}
+button{background:var(--accent);color:#08131c;border:0;border-radius:8px;padding:.65rem 1rem;font-weight:600;cursor:pointer;margin:.6rem .4rem 0 0}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+pre{background:#0e131c;border:1px solid var(--line);border-radius:8px;padding:.8rem;overflow:auto;font-size:.82rem;white-space:pre-wrap;word-break:break-word}
+a{color:var(--accent)}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.5rem;border-bottom:1px solid var(--line);vertical-align:top}
+.pill{display:inline-block;padding:.1rem .55rem;border-radius:999px;border:1px solid var(--line);font-size:.8rem;color:var(--warn)}
+.muted{color:var(--muted);font-size:.9rem}code{word-break:break-all}
+</style></head><body>
+<header><h1>WarrantyDesk v2</h1>
+<p class="sub">One agreed, auditable verdict — WarrantyDesk v2 appeal flow. GenLayer validators fetch the public rules page and the evidence page, judge them with an LLM under consensus, and record <b>covered_repair / covered_replacement / not_covered / inconclusive</b> on-chain.</p>
+<p class="muted">Network: GenLayer Studionet (chain 61999) · Contract: <code id="contract">0x593B6D22EB9414c2272c3f7E25690b5801d59433</code><br>
+<a href="https://explorer-studio.genlayer.com/address/0x593B6D22EB9414c2272c3f7E25690b5801d59433" target="_blank" rel="noopener">View contract on GenLayer Explorer</a> ·
+<a href="https://studio.genlayer.com/?import-contract=0x593B6D22EB9414c2272c3f7E25690b5801d59433" target="_blank" rel="noopener">Open contract in GenLayer Studio</a></p></header>
+<main>
+<section class="card"><h2>How it works</h2><div class="steps">
+<div class="step"><b>1. Open</b><br>Register a label, a public https rules page, and the type.</div>
+<div class="step"><b>2. Evidence</b><br>Attach one public https evidence page stating the documented facts.</div>
+<div class="step"><b>3. Resolve</b><br>Validators read both pages and agree on one verdict under consensus.</div>
+<div class="step"><b>4. Act</b><br>Everyone cites the same on-chain verdict; a one-time appeal with new evidence is recorded separately.</div>
+</div><p class="muted">Lifecycle: open → evidence_added → resolved | cancelled. It resolves at most once; only its creator can cancel it. Small pages or JSON documents that state the rules and facts up front work best.</p></section>
+<section class="card"><h2>Live claims on-chain</h2>
+<p class="muted" id="live-status">Reading Studionet…</p>
+<div style="overflow:auto"><table><thead><tr><th>#</th><th>Item</th><th>Type</th><th>Status</th><th>Verdict</th></tr></thead>
+<tbody id="rows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></div>
+<button class="ghost" id="refresh">Refresh from chain</button></section>
+<section class="card"><h2>Prepare a new claim</h2>
+<p class="muted">Generate (a) an evidence JSON to host on any public https page and (b) the exact <code>create_claim</code> arguments for GenLayer Studio. WarrantyDesk v2 never asks for keys or funds.</p>
+<label>Label</label><input id="f-label" value="Aurora X5 smartphone" maxlength="120">
+<label>Rules URL (public https)</label><input id="f-rules" value="https://pras454.github.io/warranty-desk-v2/evidence/warranty-terms.json">
+<label>Type</label><select id="f-type"><option value="defect">defect — a manufacturing or functional defect</option><option value="battery">battery — a battery failure</option><option value="screen">screen — a display failure</option><option value="water_damage">water_damage — liquid damage</option><option value="accidental_damage">accidental_damage — drop or impact damage</option></select>
+<label>Documented facts (stated plainly)</label><textarea id="f-facts" rows="3">State the documented facts here, with amounts and dates.</textarea>
+<button id="gen">Generate package</button><button class="ghost" id="download" disabled>Download evidence JSON</button>
+<pre id="out" aria-live="polite">Your package will appear here.</pre></section>
+<section class="card"><h2>For operators</h2>
+<p class="muted">Publish your rules as a small public page or JSON. For each claim, publish the evidence the same way, open it, attach the evidence, and resolve. The verdict, rules URL and evidence URL stay on-chain, so every party and agent cites the same record. When the pages do not document the rules or facts clearly, the honest verdict is <b>inconclusive</b> — by design, not a failure.</p>
+<p class="muted">AI assistance was used to build this app and its contract. Studionet is a test network; verdicts here are a shared record, not an official decision.</p></section>
+</main>
+<script type="module">
+const CONTRACT = "0x593B6D22EB9414c2272c3f7E25690b5801d59433";
+async function loadRows() {
+  const status = document.getElementById("live-status"), tbody = document.getElementById("rows");
+  try {
+    const { createClient } = await import("https://esm.sh/genlayer-js@2.2.0");
+    const { studionet } = await import("https://esm.sh/genlayer-js@2.2.0/chains");
+    const client = createClient({ chain: studionet });
+    const total = Number(await client.readContract({ address: CONTRACT, functionName: "total_claims", args: [] }));
+    status.textContent = total + " claims recorded on Studionet, read live just now.";
+    tbody.innerHTML = "";
+    for (let i = 0; i < total; i++) {
+      const c = await client.readContract({ address: CONTRACT, functionName: "get_claim", args: [i] });
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + i + "</td><td></td><td>" + c.type + "</td><td>" + c.status + '</td><td><span class="pill">' + (c.verdict || "—") + "</span></td>";
+      tr.children[1].textContent = c["product"];
+      tbody.appendChild(tr);
+    }
+    if (!total) tbody.innerHTML = '<tr><td colspan="5" class="muted">None yet.</td></tr>';
+  } catch (e) {
+    status.textContent = "Live read unavailable right now. Verified test entries are listed in the README; try Refresh.";
+    tbody.innerHTML = '<tr><td colspan="5" class="muted">Could not read the chain from this browser.</td></tr>';
+  }
+}
+document.getElementById("refresh").addEventListener("click", loadRows); loadRows();
+let evidenceJson = "";
+document.getElementById("gen").addEventListener("click", () => {
+  const label = document.getElementById("f-label").value.trim();
+  const rules = document.getElementById("f-rules").value.trim();
+  const type = document.getElementById("f-type").value;
+  evidenceJson = JSON.stringify({ document: "evidence report", item: label, facts: document.getElementById("f-facts").value.trim() }, null, 2);
+  document.getElementById("download").disabled = false;
+  document.getElementById("out").textContent =
+    "1) Host this evidence JSON on a public https page:\n" + evidenceJson +
+    "\n\n2) In GenLayer Studio (contract link at the top), call:\n" +
+    'create_claim("' + label + '", "' + rules + '", "' + type + '")' +
+    "\n\n3) Then call add_evidence(id, \"<your hosted evidence URL>\")" +
+    "\n4) Then call resolve_claim(id) and read the verdict with get_claim(id).";
+});
+document.getElementById("download").addEventListener("click", () => {
+  const el = document.createElement("a");
+  el.href = URL.createObjectURL(new Blob([evidenceJson], { type: "application/json" }));
+  el.download = "evidence.json"; el.click(); URL.revokeObjectURL(el.href);
+});
+</script></body></html>
